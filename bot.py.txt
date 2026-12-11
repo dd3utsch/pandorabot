@@ -1,0 +1,66 @@
+import os
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9065067757:AAFU5UJ7J6m3wNk2lprHSPv9yYOIQ8YEN3w")
+
+FILES = {
+    "opt1": "file1.txt",
+    "opt2": "file2.txt",
+}
+
+def main_menu_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("فایل اول", callback_data="menu_opt1")],
+        [InlineKeyboardButton("فایل دوم", callback_data="menu_opt2")],
+    ])
+
+def get_file_keyboard(option_key: str):
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("دریافت فایل", callback_data=f"download_{option_key}")],
+        [InlineKeyboardButton("بازگشت به منو", callback_data="back_main")],
+    ])
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "به جعبه پاندورا خوش اومدی.",
+        reply_markup=main_menu_keyboard(),
+    )
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+
+    if data == "menu_opt1":
+        await query.edit_message_text(
+            "گزینه اول را انتخاب کردی. برای دانلود روی دکمه زیر بزن:",
+            reply_markup=get_file_keyboard("opt1"),
+        )
+    elif data == "menu_opt2":
+        await query.edit_message_text(
+            "گزینه دوم را انتخاب کردی. برای دانلود روی دکمه زیر بزن:",
+            reply_markup=get_file_keyboard("opt2"),
+        )
+    elif data == "back_main":
+        await query.edit_message_text(
+            "یکی از گزینه‌های زیر را انتخاب کن:",
+            reply_markup=main_menu_keyboard(),
+        )
+    elif data.startswith("download_"):
+        key = data.replace("download_", "")
+        file_name = FILES.get(key)
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        file_path = os.path.join(base_dir, file_name) if file_name else None
+
+        if file_path and os.path.exists(file_path):
+            with open(file_path, "rb") as f:
+                await query.message.reply_document(document=f)
+        else:
+            await query.message.reply_text("فایل مورد نظر در پوشه پروژه پیدا نشد!")
+
+if __name__ == "__main__":
+    app = ApplicationBuilder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(button_handler))
+    print("ربات روشن شد و در حال گوش دادن به پیام‌هاست...")
+    app.run_polling()
